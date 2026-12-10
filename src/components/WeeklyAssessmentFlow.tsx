@@ -22,6 +22,7 @@ import {
 } from '../data/solidworksSkillTest2Mcqs';
 import { MUNI_STUDENTS, MUNI_A1_STUDENTS, MUNI_A2_STUDENTS, MUNI_B1_STUDENTS, MUNI_B2_STUDENTS } from '../data/students';
 import { extractTextFromPdf, parseMcqQuestionsAndAnswers } from '../utils/pdfMcqExtractor';
+import { getJumbledHyperMeshSkillTest1Questions } from '../data/hyperMeshSkillTest1Mcqs';
 
 interface TheoryQuestion {
   question: string;
@@ -406,6 +407,7 @@ export const resetStudentSubmissionForExam = async (sEmail: string, examId: stri
   const isSkillTest3 = examId === 'skill_test_3' || examId.startsWith('skill_test_3') || examId === 'week2';
   const isSkillTest4 = examId === 'skill_test_4' || examId.startsWith('skill_test_4') || examId === 'week3';
   const isSkillTest5 = examId === 'skill_test_5' || examId.startsWith('skill_test_5') || examId === 'week4';
+  const isHyperMeshSkillTest1 = examId === 'hypermesh_skill_test_1' || examId.startsWith('hypermesh_skill_test_1');
 
   const subKey = `weeklyExamSubmissions_${cleanEmail}`;
   let localSub: any = {};
@@ -453,7 +455,7 @@ export const resetStudentSubmissionForExam = async (sEmail: string, examId: stri
     delete mergedSub['skill_test_5_B2'];
     delete mergedSub['skill_test_5_A1'];
     delete mergedSub['skill_test_5_A2'];
-    if (cleanB) delete mergedSub[`skill_test_5_${cleanB}`];
+    if (cleanB) delete mergedSub[`skill_test_5_${cleanB}`]; if (isHyperMeshSkillTest1) { delete mergedSub['hypermesh_skill_test_1']; delete mergedSub['hypermesh_skill_test_1_A1']; delete mergedSub['hypermesh_skill_test_1_A2']; if (cleanB) delete mergedSub[`hypermesh_skill_test_1_${cleanB}`]; }
   }
 
   try {
@@ -567,6 +569,25 @@ export const resetStudentSubmissionForExam = async (sEmail: string, examId: stri
     }
   }
 
+  if (isHyperMeshSkillTest1) {
+    keysToDelete.push(
+      `weeklyReportSubmission_${cleanEmail}_hypermesh_skill_test_1`,
+      `weeklyReportSubmission_${cleanEmail}_hypermesh_skill_test_1_A1`,
+      `weeklyReportSubmission_${cleanEmail}_hypermesh_skill_test_1_A2`,
+      `weeklyReport_${cleanEmail}_hypermesh_skill_test_1`,
+      `weeklyReport_${cleanEmail}_hypermesh_skill_test_1_A1`,
+      `weeklyReport_${cleanEmail}_hypermesh_skill_test_1_A2`,
+      `examDraft_${cleanEmail}_hypermesh_skill_test_1`,
+      `examDraft_${cleanEmail}_hypermesh_skill_test_1_A1`,
+      `examDraft_${cleanEmail}_hypermesh_skill_test_1_A2`
+    );
+    if (cleanB) {
+      keysToDelete.push(
+        `weeklyReportSubmission_${cleanEmail}_hypermesh_skill_test_1_${cleanB}`,
+        `weeklyReport_${cleanEmail}_hypermesh_skill_test_1_${cleanB}`
+      );
+    }
+  }
   keysToDelete.forEach(k => {
     try { localStorage.removeItem(k); } catch (e) {}
   });
@@ -586,6 +607,9 @@ export const resetStudentSubmissionForExam = async (sEmail: string, examId: stri
     }
     if (isSkillTest5) {
       localStorage.setItem(`reExamGranted_${cleanEmail}_skill_test_5`, now);
+    }
+    if (isHyperMeshSkillTest1) {
+      localStorage.setItem(`reExamGranted_${cleanEmail}_hypermesh_skill_test_1`, now);
     }
   } catch (e) {}
 
@@ -607,7 +631,29 @@ export const resetStudentSubmissionForExam = async (sEmail: string, examId: stri
   if (isSkillTest5) {
     cloudPromises.push(saveToCloudflare(`reExamGranted_${cleanEmail}_skill_test_5`, { granted: true, timestamp: now }));
   }
+  if (isHyperMeshSkillTest1) {
+    cloudPromises.push(saveToCloudflare(`reExamGranted_${cleanEmail}_hypermesh_skill_test_1`, { granted: true, timestamp: now }));
+  }
 
+  if (isHyperMeshSkillTest1) {
+    keysToDelete.push(
+      `weeklyReportSubmission_${cleanEmail}_hypermesh_skill_test_1`,
+      `weeklyReportSubmission_${cleanEmail}_hypermesh_skill_test_1_A1`,
+      `weeklyReportSubmission_${cleanEmail}_hypermesh_skill_test_1_A2`,
+      `weeklyReport_${cleanEmail}_hypermesh_skill_test_1`,
+      `weeklyReport_${cleanEmail}_hypermesh_skill_test_1_A1`,
+      `weeklyReport_${cleanEmail}_hypermesh_skill_test_1_A2`,
+      `examDraft_${cleanEmail}_hypermesh_skill_test_1`,
+      `examDraft_${cleanEmail}_hypermesh_skill_test_1_A1`,
+      `examDraft_${cleanEmail}_hypermesh_skill_test_1_A2`
+    );
+    if (cleanB) {
+      keysToDelete.push(
+        `weeklyReportSubmission_${cleanEmail}_hypermesh_skill_test_1_${cleanB}`,
+        `weeklyReport_${cleanEmail}_hypermesh_skill_test_1_${cleanB}`
+      );
+    }
+  }
   keysToDelete.forEach(k => {
     cloudPromises.push(saveToCloudflare(k, null));
   });
@@ -641,6 +687,19 @@ export const WeeklyAssessmentFlow: React.FC<Props> = ({ isMentor, loggedInEmail 
       } catch (e) {}
     }
     return withDefault;
+  });
+
+  const [hyperMeshExams, setHyperMeshExams] = useState<WeeklyExamData[]>(() => {
+    if (isMentor) return [];
+    const hmKey = getMentorKey('anuragLmsHyperMeshExams', currentEmail);
+    const saved = localStorage.getItem(hmKey) || (isMuni ? localStorage.getItem('anuragLmsHyperMeshExams_muni@geonixa.com') : null);
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      } catch (e) {}
+    }
+    return [];
   });
 
   const [isAdding, setIsAdding] = useState<false | 'weekly' | 'cie'>(false);
@@ -925,6 +984,22 @@ export const WeeklyAssessmentFlow: React.FC<Props> = ({ isMentor, loggedInEmail 
         ];
         const me = allKnownStudents.find((s: any) => matchesStudentEmail(s?.email, email));
         setStudentDetails(me);
+
+        // Load HyperMesh exams (only conducted batch-wise by mentor)
+        const hmKey = getMentorKey('anuragLmsHyperMeshExams', email);
+        let cloudHmExams = await getFromCloudflare(hmKey);
+        if ((!cloudHmExams || (Array.isArray(cloudHmExams) && cloudHmExams.length === 0)) && isMuni) {
+          cloudHmExams = await getFromCloudflare('anuragLmsHyperMeshExams_muni@geonixa.com');
+        }
+        if (cloudHmExams && Array.isArray(cloudHmExams)) {
+          setHyperMeshExams(cloudHmExams);
+          try {
+            localStorage.setItem(hmKey, JSON.stringify(cloudHmExams));
+            if (isMuni) {
+              localStorage.setItem('anuragLmsHyperMeshExams_muni@geonixa.com', JSON.stringify(cloudHmExams));
+            }
+          } catch (e) {}
+        }
       }
     };
     fetchData();
@@ -1302,7 +1377,7 @@ export const WeeklyAssessmentFlow: React.FC<Props> = ({ isMentor, loggedInEmail 
 
   const handleStudentSubmit = async () => {
     if (!takingExamId || isSubmittingExam) return;
-    const exam = exams.find(e => e.id === takingExamId);
+    const exam = [...exams, ...hyperMeshExams].find(e => e.id === takingExamId);
     if (!exam) return;
 
     const isSkillTest2Taking = takingExamId === 'skill_test_2' || 
@@ -1329,7 +1404,8 @@ export const WeeklyAssessmentFlow: React.FC<Props> = ({ isMentor, loggedInEmail 
       takingExamId.startsWith('week4') ||
       exam.title.toLowerCase().includes('skill test 5');
 
-    const isSkillExamTaking = isSkillTest2Taking || isSkillTest3Taking || isSkillTest4Taking || isSkillTest5Taking;
+    const isHyperMesh1Taking = takingExamId === 'hypermesh_skill_test_1' || takingExamId.startsWith('hypermesh_skill_test_1') || exam.title.toLowerCase().includes('hypermesh');
+    const isSkillExamTaking = isSkillTest2Taking || isSkillTest3Taking || isSkillTest4Taking || isSkillTest5Taking || isHyperMesh1Taking;
 
     if (!isSkillExamTaking && exam.projectTitle && !studentProjectUrl && !studentProjectPdf) {
       alert("Please provide a project URL or PDF");
@@ -1343,6 +1419,11 @@ export const WeeklyAssessmentFlow: React.FC<Props> = ({ isMentor, loggedInEmail 
       }
       const answeredCount = (studentTheoryAnswers || []).filter(a => a !== undefined && a !== null).length;
       if (answeredCount < 10 && !window.confirm(`You have answered ${answeredCount} of 10 quiz questions.\n\nAre you sure you want to submit your Skill Test 4 now?`)) return;
+    }
+    if (isHyperMesh1Taking) {
+      const totalHmQ = (exam.theoryQuestions && exam.theoryQuestions.length > 0) ? exam.theoryQuestions.length : 20;
+      const answeredCount = (studentTheoryAnswers || []).filter(a => a !== undefined && a !== null).length;
+      if (answeredCount < totalHmQ && !window.confirm(`You have answered ${answeredCount} of ${totalHmQ} questions.\n\nAre you sure you want to submit HyperMesh Skill Test 1 now?`)) return;
     }
     if (false as boolean) {
       if (answeredCount < 10) {
@@ -1359,7 +1440,9 @@ export const WeeklyAssessmentFlow: React.FC<Props> = ({ isMentor, loggedInEmail 
       const effectiveEmail = (currentEmail || loggedInEmail || sessionStorage.getItem('loggedInEmail') || localStorage.getItem('loggedInEmail') || '').toLowerCase().trim();
 
       const studentBatch = (studentDetails?.batch || exam.targetBatch || '').toString();
-      const examQuestionsToSubmit = isSkillTest4Taking
+      const examQuestionsToSubmit = isHyperMesh1Taking
+        ? getJumbledHyperMeshSkillTest1Questions(effectiveEmail, exam.theoryQuestions)
+        : isSkillTest4Taking
         ? getJumbledSkillTest4Questions(effectiveEmail, studentBatch || exam.targetBatch)
         : (exam.theoryQuestions && exam.theoryQuestions.length > 0)
         ? exam.theoryQuestions
@@ -1431,6 +1514,15 @@ export const WeeklyAssessmentFlow: React.FC<Props> = ({ isMentor, loggedInEmail 
           }
         }
       }
+      if (isHyperMesh1Taking) {
+        newSubmissions['hypermesh_skill_test_1'] = submission;
+        if (studentBatch) {
+          const cleanB = studentBatch.replace(/batch/gi, '').trim().toUpperCase();
+          if (cleanB) {
+            newSubmissions[`hypermesh_skill_test_1_${cleanB}`] = submission;
+          }
+        }
+      }
       setSubmissions(newSubmissions);
       localStorage.setItem(`weeklyExamSubmissions_${effectiveEmail}`, JSON.stringify(newSubmissions));
       await saveToCloudflare(`weeklyExamSubmissions_${effectiveEmail}`, newSubmissions);
@@ -1483,6 +1575,16 @@ export const WeeklyAssessmentFlow: React.FC<Props> = ({ isMentor, loggedInEmail 
         }
       }
 
+      if (isHyperMesh1Taking) {
+        localStorage.setItem(`weeklyReportSubmission_${effectiveEmail}_hypermesh_skill_test_1`, JSON.stringify(submission));
+        await saveToCloudflare(`weeklyReportSubmission_${effectiveEmail}_hypermesh_skill_test_1`, submission);
+        const batchName = (studentDetails?.batch || exam.targetBatch || '').replace(/batch/gi, '').trim().toUpperCase();
+        if (batchName) {
+          localStorage.setItem(`weeklyReportSubmission_${effectiveEmail}_hypermesh_skill_test_1_${batchName}`, JSON.stringify(submission));
+          await saveToCloudflare(`weeklyReportSubmission_${effectiveEmail}_hypermesh_skill_test_1_${batchName}`, submission);
+        }
+      }
+
       // Clear draft & re-exam flags on successful submission
       const draftKey = `examDraft_${effectiveEmail}_${takingExamId}`;
       localStorage.removeItem(draftKey);
@@ -1491,13 +1593,15 @@ export const WeeklyAssessmentFlow: React.FC<Props> = ({ isMentor, loggedInEmail 
       if (isSkillTest3Taking) localStorage.removeItem(`reExamGranted_${effectiveEmail}_skill_test_3`);
       if (isSkillTest4Taking) localStorage.removeItem(`reExamGranted_${effectiveEmail}_skill_test_4`);
       if (isSkillTest5Taking) localStorage.removeItem(`reExamGranted_${effectiveEmail}_skill_test_5`);
+      if (isHyperMesh1Taking) localStorage.removeItem(`reExamGranted_${effectiveEmail}_hypermesh_skill_test_1`);
       await Promise.all([
         saveToCloudflare(draftKey, null),
         saveToCloudflare(`reExamGranted_${effectiveEmail}_${takingExamId}`, null),
         isSkillTest2Taking ? saveToCloudflare(`reExamGranted_${effectiveEmail}_skill_test_2`, null) : Promise.resolve(),
         isSkillTest3Taking ? saveToCloudflare(`reExamGranted_${effectiveEmail}_skill_test_3`, null) : Promise.resolve(),
         isSkillTest4Taking ? saveToCloudflare(`reExamGranted_${effectiveEmail}_skill_test_4`, null) : Promise.resolve(),
-        isSkillTest5Taking ? saveToCloudflare(`reExamGranted_${effectiveEmail}_skill_test_5`, null) : Promise.resolve()
+        isSkillTest5Taking ? saveToCloudflare(`reExamGranted_${effectiveEmail}_skill_test_5`, null) : Promise.resolve(),
+        isHyperMesh1Taking ? saveToCloudflare(`reExamGranted_${effectiveEmail}_hypermesh_skill_test_1`, null) : Promise.resolve()
       ]);
 
       alert(
@@ -1508,7 +1612,10 @@ export const WeeklyAssessmentFlow: React.FC<Props> = ({ isMentor, loggedInEmail 
           : isSkillTest4Taking
           ? "Skill Test 4 submitted successfully! Your answers have been submitted to your mentor for evaluation."
           : isSkillTest5Taking
+          : isSkillTest5Taking
           ? "Skill Test 5 submitted successfully! Your answers have been submitted to your mentor for evaluation."
+          : isHyperMesh1Taking
+          ? "HyperMesh Skill Test 1 submitted successfully! Your answers have been submitted to your mentor for evaluation."
           : "Exam submitted successfully!"
       );
 
@@ -1579,7 +1686,7 @@ export const WeeklyAssessmentFlow: React.FC<Props> = ({ isMentor, loggedInEmail 
   }
 
   if (takingExamId) {
-    const exam = exams.find(e => e.id === takingExamId);
+    const exam = [...exams, ...hyperMeshExams].find(e => e.id === takingExamId);
     if (!exam) return null;
 
     const isExamSkillTest5 = isMuni && (
@@ -1610,7 +1717,8 @@ export const WeeklyAssessmentFlow: React.FC<Props> = ({ isMentor, loggedInEmail 
       exam.title.toLowerCase().includes('skill test 2')
     );
 
-    const isSkillExamTaking = isExamSkillTest2 || isExamSkillTest3 || isExamSkillTest4 || isExamSkillTest5;
+    const isExamHyperMesh1 = exam.id === 'hypermesh_skill_test_1' || exam.id.startsWith('hypermesh_skill_test_1') || exam.title.toLowerCase().includes('hypermesh');
+    const isSkillExamTaking = isExamSkillTest2 || isExamSkillTest3 || isExamSkillTest4 || isExamSkillTest5 || isExamHyperMesh1;
 
     if (isExamSkillTest4) {
       const windowCheck = checkSkillTest4Window(new Date(), studentDetails?.batch || exam.targetBatch);
@@ -1640,7 +1748,9 @@ export const WeeklyAssessmentFlow: React.FC<Props> = ({ isMentor, loggedInEmail 
       }
     }
 
-    const effectiveQuestions = isExamSkillTest4
+    const effectiveQuestions = isExamHyperMesh1
+      ? getJumbledHyperMeshSkillTest1Questions(currentEmail || loggedInEmail, exam.theoryQuestions)
+      : isExamSkillTest4
       ? getJumbledSkillTest4Questions(currentEmail || loggedInEmail, studentDetails?.batch || exam.targetBatch)
       : (exam.theoryQuestions && exam.theoryQuestions.length > 0)
       ? exam.theoryQuestions
@@ -1659,7 +1769,7 @@ export const WeeklyAssessmentFlow: React.FC<Props> = ({ isMentor, loggedInEmail 
         
         <div>
           <h2 className="text-2xl font-bold text-gray-900 mb-2">
-            {isExamSkillTest5 ? 'Skill Test 5' : (isExamSkillTest4 ? 'Skill Test 4' : (isExamSkillTest3 ? 'Skill Test 3' : (isExamSkillTest2 ? 'Skill Test 2' : exam.title)))}
+            {isExamHyperMesh1 ? 'HyperMesh Skill Test 1' : (isExamSkillTest5 ? 'Skill Test 5' : (isExamSkillTest4 ? 'Skill Test 4' : (isExamSkillTest3 ? 'Skill Test 3' : (isExamSkillTest2 ? 'Skill Test 2' : exam.title))))}
           </h2>
           {false ? (
             <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
@@ -1947,7 +2057,7 @@ export const WeeklyAssessmentFlow: React.FC<Props> = ({ isMentor, loggedInEmail 
               </>
             ) : (
               <>
-                <CheckCircle2 size={20} /> Submit {exam && (exam.id.startsWith('skill_test_5') || exam.id.startsWith('week4') || exam.title.toLowerCase().includes('skill test 5')) ? 'Skill Test 5' : (exam && (exam.id.startsWith('skill_test_4') || exam.id.startsWith('week3') || exam.title.toLowerCase().includes('skill test 4')) ? 'Skill Test 4' : (exam && (exam.id.startsWith('skill_test_3') || exam.id.startsWith('week2') || exam.title.toLowerCase().includes('skill test 3')) ? 'Skill Test 3' : (exam && (exam.id.startsWith('skill_test_2') || exam.id.startsWith('week1') || exam.title.toLowerCase().includes('skill test 2')) ? 'Skill Test 2' : 'Weekly Exam')))}
+                <CheckCircle2 size={20} /> Submit {exam && (exam.id.startsWith('hypermesh_skill_test_1') || exam.title.toLowerCase().includes('hypermesh')) ? 'HyperMesh Skill Test 1' : (exam && (exam.id.startsWith('skill_test_5') || exam.id.startsWith('week4') || exam.title.toLowerCase().includes('skill test 5')) ? 'Skill Test 5' : (exam && (exam.id.startsWith('skill_test_4') || exam.id.startsWith('week3') || exam.title.toLowerCase().includes('skill test 4')) ? 'Skill Test 4' : (exam && (exam.id.startsWith('skill_test_3') || exam.id.startsWith('week2') || exam.title.toLowerCase().includes('skill test 3')) ? 'Skill Test 3' : (exam && (exam.id.startsWith('skill_test_2') || exam.id.startsWith('week1') || exam.title.toLowerCase().includes('skill test 2')) ? 'Skill Test 2' : 'Weekly Exam'))))}
               </>
             )}
           </button>
@@ -2721,7 +2831,8 @@ export const WeeklyAssessmentFlow: React.FC<Props> = ({ isMentor, loggedInEmail 
           let seenSkillTest3 = false;
           let seenSkillTest4 = false;
           let seenSkillTest5 = false;
-          const sortedExams = [...exams].sort((a, b) => {
+          let seenHyperMesh1 = false;
+          const sortedExams = [...(isMentor ? exams : [...exams, ...hyperMeshExams])].sort((a, b) => {
             const aSpecific = (a.targetStudentEmails && a.targetStudentEmails.length > 0) ? 1 : 0;
             const bSpecific = (b.targetStudentEmails && b.targetStudentEmails.length > 0) ? 1 : 0;
             return bSpecific - aSpecific;
@@ -2804,6 +2915,26 @@ export const WeeklyAssessmentFlow: React.FC<Props> = ({ isMentor, loggedInEmail 
             const cleanBatch = (b?: string) => (b || '').toLowerCase().replace(/batch/gi, '').trim();
             const targetBatchClean = cleanBatch(exam.targetBatch);
             const studentBatchClean = cleanBatch(rawStudentBatch);
+
+            // HyperMesh Skill Test 1: Strictly match student's batch ONLY (A1 sees A1 only, A2 sees A2 only; B1/B2 never see it)
+            const isHyperMesh1Exam = exam.id === 'hypermesh_skill_test_1' || exam.id.startsWith('hypermesh_skill_test_1') || exam.title.toLowerCase().includes('hypermesh');
+            if (isHyperMesh1Exam) {
+              if (!targetBatchClean || targetBatchClean === 'all' || targetBatchClean === 'all batches') {
+                return false;
+              }
+              const isStudentA1 = studentBatchClean === 'a1' || studentBatchClean === 'morning' ||
+                MUNI_A1_STUDENTS.some(s => matchesStudentEmail(s?.email, cleanEmail) || (s?.roll && cleanEmail.includes(s.roll.toLowerCase())));
+              const isStudentA2 = studentBatchClean === 'a2' || studentBatchClean === 'evening' ||
+                MUNI_A2_STUDENTS.some(s => matchesStudentEmail(s?.email, cleanEmail) || (s?.roll && cleanEmail.includes(s.roll.toLowerCase())));
+
+              if (isStudentA1) {
+                return targetBatchClean === 'a1' || targetBatchClean === 'morning' || exam.id.startsWith('hypermesh_skill_test_1_A1');
+              }
+              if (isStudentA2) {
+                return targetBatchClean === 'a2' || targetBatchClean === 'evening' || exam.id.startsWith('hypermesh_skill_test_1_A2');
+              }
+              return false;
+            }
 
             // For Skill Test 4: Strictly match student's batch ONLY (A1 sees A1 only, A2 sees A2 only, B1 sees B1 only, B2 sees B2 only)
             if (isSkillTest4Exam) {
@@ -2892,7 +3023,12 @@ export const WeeklyAssessmentFlow: React.FC<Props> = ({ isMentor, loggedInEmail 
             
             return false;
           }).filter(exam => {
-            // For students, ensure only 1 Skill Test 2, 3, 4, 5 exam is shown to prevent duplicate cards
+            // For students, ensure only 1 Skill Test 2, 3, 4, 5, HyperMesh exam is shown to prevent duplicate cards
+            if (!isMentor && (exam.id === 'hypermesh_skill_test_1' || exam.id.startsWith('hypermesh_skill_test_1') || exam.title.toLowerCase().includes('hypermesh'))) {
+              if (seenHyperMesh1) return false;
+              seenHyperMesh1 = true;
+              return true;
+            }
             if (isMentor) return true;
             const isSkillTest5Exam = isMuni && (
               exam.id === 'week4' || exam.id === 'skill_test_5' || 
@@ -2968,7 +3104,8 @@ export const WeeklyAssessmentFlow: React.FC<Props> = ({ isMentor, loggedInEmail 
             exam.title.toLowerCase().includes('week1') || exam.title.toLowerCase().includes('week 1') ||
             exam.title.toLowerCase().includes('skill test 2')
           );
-          const displayTitle = isExamSkillTest5 ? 'Skill Test 5' : (isExamSkillTest4 ? 'Skill Test 4' : (isExamSkillTest3 ? 'Skill Test 3' : (isExamSkillTest2 ? 'Skill Test 2' : exam.title)));
+          const isExamHyperMesh1 = exam.id === 'hypermesh_skill_test_1' || exam.id.startsWith('hypermesh_skill_test_1') || exam.title.toLowerCase().includes('hypermesh');
+          const displayTitle = isExamHyperMesh1 ? 'HyperMesh Skill Test 1' : (isExamSkillTest5 ? 'Skill Test 5' : (isExamSkillTest4 ? 'Skill Test 4' : (isExamSkillTest3 ? 'Skill Test 3' : (isExamSkillTest2 ? 'Skill Test 2' : exam.title))));
 
           return (
             <div key={exam.id} className="bg-white border border-gray-200 rounded-xl p-4 sm:p-5 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4 hover:border-gray-300 transition-colors">
@@ -3142,12 +3279,14 @@ export const WeeklyAssessmentFlow: React.FC<Props> = ({ isMentor, loggedInEmail 
                     (isExamSkillTest4 && (localStorage.getItem(`reExamGranted_${studentEmailClean}_skill_test_4`) || localStorage.getItem(`reExamGranted_${studentEmailClean}_week3`))) ||
                     (isExamSkillTest3 && (localStorage.getItem(`reExamGranted_${studentEmailClean}_skill_test_3`) || localStorage.getItem(`reExamGranted_${studentEmailClean}_week2`))) ||
                     (isExamSkillTest2 && (localStorage.getItem(`reExamGranted_${studentEmailClean}_skill_test_2`) || localStorage.getItem(`reExamGranted_${studentEmailClean}_week1`))) ||
+                    (isExamHyperMesh1 && localStorage.getItem(`reExamGranted_${studentEmailClean}_hypermesh_skill_test_1`)) ||
                     (studentBatchClean && (
                       localStorage.getItem(`reExamBatch_${exam.id}_${studentBatchClean}`) ||
                       (isExamSkillTest5 && (localStorage.getItem(`reExamBatch_skill_test_5_${studentBatchClean}`) || localStorage.getItem(`reExamBatch_week4_${studentBatchClean}`))) ||
                       (isExamSkillTest4 && (localStorage.getItem(`reExamBatch_skill_test_4_${studentBatchClean}`) || localStorage.getItem(`reExamBatch_week3_${studentBatchClean}`))) ||
                       (isExamSkillTest3 && (localStorage.getItem(`reExamBatch_skill_test_3_${studentBatchClean}`) || localStorage.getItem(`reExamBatch_week2_${studentBatchClean}`))) ||
-                      (isExamSkillTest2 && (localStorage.getItem(`reExamBatch_skill_test_2_${studentBatchClean}`) || localStorage.getItem(`reExamBatch_week1_${studentBatchClean}`)))
+                      (isExamSkillTest2 && (localStorage.getItem(`reExamBatch_skill_test_2_${studentBatchClean}`) || localStorage.getItem(`reExamBatch_week1_${studentBatchClean}`))) ||
+                      (isExamHyperMesh1 && localStorage.getItem(`reExamBatch_hypermesh_skill_test_1_${studentBatchClean}`))
                     ))
                   );
 
@@ -3160,7 +3299,10 @@ export const WeeklyAssessmentFlow: React.FC<Props> = ({ isMentor, loggedInEmail 
                           ? Boolean(submissions[exam.id] || submissions['skill_test_3'] || submissions['week2'])
                           : isExamSkillTest2
                             ? Boolean(submissions[exam.id] || submissions['skill_test_2'] || submissions['week1'])
-                            : Boolean(submissions[exam.id])
+                            ? Boolean(submissions[exam.id] || submissions['skill_test_2'] || submissions['week1'])
+                            : isExamHyperMesh1
+                              ? Boolean(submissions[exam.id] || submissions['hypermesh_skill_test_1'])
+                              : Boolean(submissions[exam.id])
                   );
 
                   if (hasSubmitted) {

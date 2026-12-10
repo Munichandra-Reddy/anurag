@@ -18,6 +18,7 @@ import AttendanceReport from './pages/AttendanceReport';
 import MarksReport from './pages/MarksReport';
 import GraphExam from './pages/GraphExam';
 import MentorDashboardOverview from './pages/MentorDashboardOverview';
+import HyperMeshAssessments from './pages/HyperMeshAssessments';
 
 function App() {
   return (
@@ -53,6 +54,7 @@ function App() {
           <Route path="chat-support" element={<ChatSupport />} />
           <Route path="graph-exam" element={<GraphExam />} />
           <Route path="assessments" element={<Assessments />} />
+          <Route path="hypermesh-assessments" element={<HyperMeshAssessments />} />
           <Route path="attendance-report" element={<AttendanceReport />} />
           <Route path="marks-report" element={<MarksReport />} />
           <Route path="top-performer" element={<TopPerformer />} />

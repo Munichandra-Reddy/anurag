@@ -16,6 +16,7 @@ import {
   getSkillTest2McqsForBatch,
   getSkillTest3McqsForBatch
 } from '../data/solidworksSkillTest2Mcqs';
+import { HYPERMESH_SKILL_TEST_1_MCQS, getJumbledHyperMeshSkillTest1Questions } from '../data/hyperMeshSkillTest1Mcqs';
 
 interface Student {
   id: number;
@@ -71,7 +72,9 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
     ((pattern === 'week1' || pattern.startsWith('week1')) && isMuniUser(currentEmail))
   );
 
-  const isSkillTest = isSkillTest2 || isSkillTest3 || isSkillTest4 || isSkillTest5;
+  const isHyperMeshSkillTest1 = pattern === 'hypermesh_skill_test_1' || pattern.startsWith('hypermesh_skill_test_1') || pattern.toLowerCase().includes('hypermesh');
+
+  const isSkillTest = isSkillTest2 || isSkillTest3 || isSkillTest4 || isSkillTest5 || isHyperMeshSkillTest1;
 
   const [students, setStudents] = useState<Student[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -113,6 +116,17 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
 
       const cloudExams = await getFromCloudflare(examKey) || await getFromCloudflare('anuragLmsWeeklyExams_muni@geonixa.com') || await getFromCloudflare('anuragLmsWeeklyExams');
       let exams = cloudExams && Array.isArray(cloudExams) && cloudExams.length > 0 ? cloudExams : localExams;
+      if (isHyperMeshSkillTest1) {
+        const hmExamKey = getMentorKey('anuragLmsHyperMeshExams', currentEmail);
+        let localHmExams: any[] = [];
+        try {
+          const hmStr = localStorage.getItem(hmExamKey) || localStorage.getItem('anuragLmsHyperMeshExams_muni@geonixa.com');
+          if (hmStr) localHmExams = JSON.parse(hmStr);
+        } catch (e) {}
+        const cloudHmExams = await getFromCloudflare(hmExamKey) || await getFromCloudflare('anuragLmsHyperMeshExams_muni@geonixa.com');
+        const hmExams = Array.isArray(cloudHmExams) && cloudHmExams.length > 0 ? cloudHmExams : localHmExams;
+        exams = [...exams, ...hmExams];
+      }
 
       let exam = exams.find((e: any) => e.id === pattern);
       if (!exam) {
@@ -158,6 +172,9 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
           } else {
             exam = exams.find((e: any) => e.id.startsWith(`${pattern}_`) && e.targetBatch === student.batch);
           }
+          if (!exam && isHyperMeshSkillTest1) {
+            exam = exams.find((e: any) => (e.id.startsWith('hypermesh_skill_test_1_') || e.id === 'hypermesh_skill_test_1') && e.targetBatch === student.batch);
+          }
         }
         if (!exam) {
           if (isSkillTest5) {
@@ -189,6 +206,15 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
           theoryQuestions: SOLIDWORKS_SKILL_TEST_2_SET2_MCQS,
           targetBatch: 'B1'
         };
+      } else if (!exam && isHyperMeshSkillTest1) {
+        const isA2 = pattern.includes('A2');
+        const isA1 = pattern.includes('A1');
+        exam = {
+          id: isA2 ? 'hypermesh_skill_test_1_A2' : (isA1 ? 'hypermesh_skill_test_1_A1' : 'hypermesh_skill_test_1'),
+          title: 'HyperMesh Skill Test 1',
+          theoryQuestions: HYPERMESH_SKILL_TEST_1_MCQS,
+          targetBatch: isA2 ? 'A2' : (isA1 ? 'A1' : 'A1 & A2')
+        };
       } else if (!exam && isSkillTest2) {
         exam = {
           id: 'skill_test_2',
@@ -201,10 +227,17 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
       setTargetExam(exam);
     };
     loadExam();
-  }, [pattern, isMentor, currentEmail, isSkillTest5, isSkillTest4, isSkillTest3, isSkillTest2]);
+  }, [pattern, isMentor, currentEmail, isSkillTest5, isSkillTest4, isSkillTest3, isSkillTest2, isHyperMeshSkillTest1]);
 
   // Helper to get the correct questions for a student based on batch and submission
   const getQuestionsForStudent = (student: Student | null, submission: any) => {
+    if (isHyperMeshSkillTest1) {
+      if (submission && submission.theoryQuestions && Array.isArray(submission.theoryQuestions) && submission.theoryQuestions.length > 0) {
+        return submission.theoryQuestions;
+      }
+      const email = (student?.email || submission?.studentEmail || submission?.email || '').toLowerCase().trim();
+      return getJumbledHyperMeshSkillTest1Questions(email, targetExam?.theoryQuestions);
+    }
     if (isSkillTest4) {
       if (submission && submission.theoryQuestions && Array.isArray(submission.theoryQuestions) && submission.theoryQuestions.length > 0) {
         return submission.theoryQuestions;
@@ -314,7 +347,8 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
             (isSkillTest5 && (k.startsWith(`weeklyReport_${studentEmail}_skill_test_5_`) || k.startsWith(`weeklyReport_${studentEmail}_week4_`))) ||
             (isSkillTest4 && (k.startsWith(`weeklyReport_${studentEmail}_skill_test_4_`) || k.startsWith(`weeklyReport_${studentEmail}_week3_`))) ||
             (isSkillTest3 && (k.startsWith(`weeklyReport_${studentEmail}_skill_test_3_`) || k.startsWith(`weeklyReport_${studentEmail}_week2_`))) ||
-            (isSkillTest2 && (k.startsWith(`weeklyReport_${studentEmail}_skill_test_2_`) || k.startsWith(`weeklyReport_${studentEmail}_week1_`)))
+            (isSkillTest2 && (k.startsWith(`weeklyReport_${studentEmail}_skill_test_2_`) || k.startsWith(`weeklyReport_${studentEmail}_week1_`))) ||
+            (isHyperMeshSkillTest1 && (k.startsWith(`weeklyReport_${studentEmail}_hypermesh_skill_test_1_`) || k === `weeklyReport_${studentEmail}_hypermesh_skill_test_1`))
           );
           if (matchedKey) {
             localReport = JSON.parse(localStorage.getItem(matchedKey) || 'null');
@@ -322,6 +356,22 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
           }
         }
 
+        if (!cloudReport && !localReport && isHyperMeshSkillTest1) {
+          const hmReportKeys = [
+            `weeklyReport_${studentEmail}_hypermesh_skill_test_1`,
+            `weeklyReport_${studentEmail}_hypermesh_skill_test_1_A1`,
+            `weeklyReport_${studentEmail}_hypermesh_skill_test_1_A2`
+          ];
+          for (const hk of hmReportKeys) {
+            const loc = JSON.parse(localStorage.getItem(hk) || 'null');
+            const cld = await getFromCloudflare(hk);
+            if (loc || cld) {
+              localReport = loc;
+              cloudReport = cld;
+              break;
+            }
+          }
+        }
         const finalReport = cloudReport || localReport;
         if (finalReport) {
           // For Skill Tests, only show report to student if mentor has submitted it
@@ -341,7 +391,7 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
       };
       loadReport();
     }
-  }, [isMentor, loggedInEmail, pattern, isSkillTest, isSkillTest5, isSkillTest4, isSkillTest3, isSkillTest2]);
+  }, [isMentor, loggedInEmail, pattern, isSkillTest, isSkillTest5, isSkillTest4, isSkillTest3, isSkillTest2, isHyperMeshSkillTest1]);
 
   // When mentor selects a student, try to load existing marks or drafts
   useEffect(() => {
@@ -372,6 +422,18 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
           loadedMarks = draftReport;
         } else {
           let cloudReport = await getFromCloudflare(key);
+          if (!cloudReport && !localReport && isHyperMeshSkillTest1) {
+            const hmKeys = [
+              `weeklyReport_${selectedStudent.email}_hypermesh_skill_test_1`,
+              `weeklyReport_${selectedStudent.email}_hypermesh_skill_test_1_A1`,
+              `weeklyReport_${selectedStudent.email}_hypermesh_skill_test_1_A2`
+            ];
+            for (const hk of hmKeys) {
+              localReport = JSON.parse(localStorage.getItem(hk) || 'null');
+              cloudReport = await getFromCloudflare(hk);
+              if (cloudReport || localReport) break;
+            }
+          }
           if (!cloudReport && !localReport && altPattern) {
             const altKey = `weeklyReport_${selectedStudent.email}_${altPattern}`;
             localReport = JSON.parse(localStorage.getItem(altKey) || 'null');
@@ -454,6 +516,12 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
             `weeklyReportSubmission_${sEmail}_skill_test_3_A2`,
             `weeklyReportSubmission_${sEmail}_skill_test_3_B1`,
             `weeklyReportSubmission_${sEmail}_skill_test_3_B2`
+          ] : (isHyperMeshSkillTest1 ? [
+            `weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1`,
+            `weeklyReportSubmission_${sEmail}_${pattern}_${selectedStudent.batch || ''}`,
+            `weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1_${selectedStudent.batch || ''}`,
+            `weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1_A1`,
+            `weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1_A2`
           ] : [
             `weeklyReportSubmission_${sEmail}_skill_test_2`,
             `weeklyReportSubmission_${sEmail}_week1`,
@@ -479,7 +547,7 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
           const mapKey = `weeklyExamSubmissions_${sEmail}`;
           const localMap = JSON.parse(localStorage.getItem(mapKey) || '{}');
           const cloudMap = await getFromCloudflare(mapKey) || {};
-          const fullMap = { ...(localMap || {}), ...(cloudMap || {}) };
+          const fullMap = { ...(localMap || {}), ...(cloudMap || {}) }; if (isHyperMeshSkillTest1) { if (fullMap[pattern] || fullMap['hypermesh_skill_test_1']) { cloudSubmissionData = fullMap[pattern] || fullMap['hypermesh_skill_test_1']; } else { const matchedEntry = Object.entries(fullMap).find(([k]) => k.startsWith('hypermesh_skill_test_1')); if (matchedEntry) { cloudSubmissionData = matchedEntry[1]; } } } else
           if (isSkillTest5) {
             if (fullMap[pattern] || fullMap['skill_test_5'] || fullMap['week4']) {
               cloudSubmissionData = fullMap[pattern] || fullMap['skill_test_5'] || fullMap['week4'];
@@ -565,7 +633,7 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
     } else {
       setIsLoaded(false);
     }
-  }, [isMentor, selectedStudent, pattern, isSkillTest, isSkillTest5, isSkillTest4, isSkillTest3, isSkillTest2]);
+  }, [isMentor, selectedStudent, pattern, isSkillTest, isSkillTest5, isSkillTest4, isSkillTest3, isSkillTest2, isHyperMeshSkillTest1]);
 
   // Load all student submission statuses asynchronously
   useEffect(() => {
@@ -594,7 +662,7 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
             } else if (!report && isSkillTest3 && student.batch) {
               report = JSON.parse(localStorage.getItem(`weeklyReport_${student.email}_skill_test_3_${student.batch}`) || 'null');
             } else if (!report && isSkillTest2 && student.batch) {
-              report = JSON.parse(localStorage.getItem(`weeklyReport_${student.email}_skill_test_2_${student.batch}`) || 'null');
+              report = JSON.parse(localStorage.getItem(`weeklyReport_${student.email}_skill_test_2_${student.batch}`) || 'null'); } else if (!report && isHyperMeshSkillTest1) { report = JSON.parse(localStorage.getItem(`weeklyReport_${student.email}_hypermesh_skill_test_1`) || 'null') || (student.batch ? JSON.parse(localStorage.getItem(`weeklyReport_${student.email}_hypermesh_skill_test_1_${student.batch}`) || 'null') : null);
             }
           } catch (e) {}
 
@@ -610,7 +678,7 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
             } else if (!report && isSkillTest3 && student.batch) {
               report = await getFromCloudflare(`weeklyReport_${student.email}_skill_test_3_${student.batch}`);
             } else if (!report && isSkillTest2 && student.batch) {
-              report = await getFromCloudflare(`weeklyReport_${student.email}_skill_test_2_${student.batch}`);
+              report = await getFromCloudflare(`weeklyReport_${student.email}_skill_test_2_${student.batch}`); } else if (!report && isHyperMeshSkillTest1) { report = await getFromCloudflare(`weeklyReport_${student.email}_hypermesh_skill_test_1`) || (student.batch ? await getFromCloudflare(`weeklyReport_${student.email}_hypermesh_skill_test_1_${student.batch}`) : null);
             }
           }
 
@@ -657,6 +725,18 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
               `weeklyReportSubmission_${sEmail}_skill_test_3_B2`,
               `weeklyReportSubmission_${sEmail}_skill_test_3_A1`,
               `weeklyReportSubmission_${sEmail}_skill_test_3_A2`
+            ];
+            for (const pKey of possibleSubKeys) {
+              if (localStorage.getItem(pKey) !== null) {
+                hasSubmitted = true;
+                break;
+              }
+            }
+          } else if (!hasSubmitted && isHyperMeshSkillTest1) {
+            const possibleSubKeys = [
+              `weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1`,
+              `weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1_A1`,
+              `weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1_A2`
             ];
             for (const pKey of possibleSubKeys) {
               if (localStorage.getItem(pKey) !== null) {
@@ -715,7 +795,13 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
                 || await getFromCloudflare(`weeklyReportSubmission_${sEmail}_skill_test_3_A2`)
                 || (student.batch ? await getFromCloudflare(`weeklyReportSubmission_${sEmail}_skill_test_3_${student.batch}`) : null);
               if (cloudSubSkill) hasSubmitted = true;
-            } else if (!hasSubmitted && isSkillTest2) {
+            } else if (!hasSubmitted && isHyperMeshSkillTest1) {
+              const cloudSubSkill = await getFromCloudflare(`weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1`)
+                || await getFromCloudflare(`weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1_A1`)
+                || await getFromCloudflare(`weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1_A2`)
+                || (student.batch ? await getFromCloudflare(`weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1_${student.batch}`) : null);
+              if (cloudSubSkill) hasSubmitted = true;
+          } else if (!hasSubmitted && isSkillTest2) {
               const cloudSubSkill = await getFromCloudflare(`weeklyReportSubmission_${sEmail}_skill_test_2`)
                 || await getFromCloudflare(`weeklyReportSubmission_${sEmail}_week1`)
                 || await getFromCloudflare(`weeklyReportSubmission_${sEmail}_skill_test_2_B1`)
@@ -751,6 +837,12 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
                     (student.batch && cloudSubMap[`skill_test_3_${student.batch}`])) {
                   hasSubmitted = true;
                 }
+              } else if (cloudSubMap && isHyperMeshSkillTest1) {
+                if (cloudSubMap[pattern] || cloudSubMap['hypermesh_skill_test_1'] ||
+                    cloudSubMap['hypermesh_skill_test_1_A1'] || cloudSubMap['hypermesh_skill_test_1_A2'] ||
+                    (student.batch && cloudSubMap[`hypermesh_skill_test_1_${student.batch}`])) {
+                  hasSubmitted = true;
+                }
               } else if (cloudSubMap && isSkillTest2) {
                 if (cloudSubMap[pattern] || (altPattern && cloudSubMap[altPattern]) || 
                     cloudSubMap['skill_test_2'] || cloudSubMap['week1'] ||
@@ -776,6 +868,10 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
               } else if (isSkillTest3) {
                 if (subMap[pattern] || (altPattern && subMap[altPattern]) || subMap['skill_test_3'] || subMap['week2'] ||
                     subMap['skill_test_3_B1'] || subMap['skill_test_3_B2'] || subMap['skill_test_3_A1'] || subMap['skill_test_3_A2']) {
+                  hasSubmitted = true;
+                }
+              } else if (isHyperMeshSkillTest1) {
+                if (subMap[pattern] || subMap['hypermesh_skill_test_1'] || subMap['hypermesh_skill_test_1_A1'] || subMap['hypermesh_skill_test_1_A2']) {
                   hasSubmitted = true;
                 }
               } else if (isSkillTest2) {
@@ -897,7 +993,7 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
         localStorage.setItem(batchKey, JSON.stringify(reportData));
         await saveToCloudflare(batchKey, reportData);
       }
-    } else if (pattern === 'skill_test_2' || isSkillTest2) {
+    } else if (isHyperMeshSkillTest1) { const skillKey = `weeklyReport_${sEmail}_hypermesh_skill_test_1`; localStorage.setItem(skillKey, JSON.stringify(reportData)); await saveToCloudflare(skillKey, reportData); if (selectedStudent.batch) { const batchKey = `weeklyReport_${sEmail}_hypermesh_skill_test_1_${selectedStudent.batch}`; localStorage.setItem(batchKey, JSON.stringify(reportData)); await saveToCloudflare(batchKey, reportData); } } else if (pattern === 'skill_test_2' || isSkillTest2) {
       const altKey = `weeklyReport_${sEmail}_week1`;
       localStorage.setItem(altKey, JSON.stringify(reportData));
       await saveToCloudflare(altKey, reportData);
@@ -930,7 +1026,7 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
 
   const handleGrantStudentReExam = async () => {
     if (!selectedStudent) return;
-    const testName = isSkillTest5 ? 'Skill Test 5' : (isSkillTest4 ? 'Skill Test 4' : (isSkillTest3 ? 'Skill Test 3' : (isSkillTest2 ? 'Skill Test 2' : pattern)));
+    const testName = isHyperMeshSkillTest1 ? 'HyperMesh Skill Test 1' : (isSkillTest5 ? 'Skill Test 5' : (isSkillTest4 ? 'Skill Test 4' : (isSkillTest3 ? 'Skill Test 3' : (isSkillTest2 ? 'Skill Test 2' : pattern))));
     const confirmMsg = `Grant Re-Exam for ${selectedStudent.name} (${selectedStudent.email}) on "${testName}"?\n\nThis will reset their existing submission and allow them to take the exam again immediately.`;
     if (!window.confirm(confirmMsg)) return;
 
@@ -1047,7 +1143,7 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
 
   if (!isMentor) {
     // Student View
-    const displayPatternName = isSkillTest5 ? 'Skill Test 5' : (isSkillTest4 ? 'Skill Test 4' : (isSkillTest3 ? 'Skill Test 3' : (isSkillTest2 ? 'Skill Test 2' : pattern)));
+    const displayPatternName = isHyperMeshSkillTest1 ? 'HyperMesh Skill Test 1' : (isSkillTest5 ? 'Skill Test 5' : (isSkillTest4 ? 'Skill Test 4' : (isSkillTest3 ? 'Skill Test 3' : (isSkillTest2 ? 'Skill Test 2' : pattern))));
     return (
       <div className="w-full max-w-3xl mx-auto space-y-6 pb-12">
         <div className="flex items-center gap-3 text-gray-900 font-bold text-2xl mb-8">
@@ -1125,12 +1221,16 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
                           student.email.toLowerCase().includes(searchQuery.toLowerCase());
     
     // 2. Batch filter
+    if (isHyperMeshSkillTest1) {
+      const b = (student.batch || '').toLowerCase().replace(/batch/gi, '').trim();
+      if (b !== 'a1' && b !== 'a2' && b !== 'morning' && b !== 'evening') return false;
+    }
     if (isSkillTest4) {
       const b = (student.batch || '').toLowerCase().replace(/batch/gi, '').trim();
       if (b !== 'b1' && b !== 'b2' && b !== 'a1' && b !== 'a2') return false;
     }
     let matchesBatch = true;
-    if (targetExam && targetExam.targetBatch && targetExam.targetBatch !== 'All Batches') {
+    if (targetExam && targetExam.targetBatch && targetExam.targetBatch !== 'All Batches' && targetExam.targetBatch !== 'A1 & A2') {
       // Extract the core batch name to handle 'Morning', 'Evening', or custom names
       const examBatch = targetExam.targetBatch.trim();
       const studentBatch = student.batch?.trim() || '';
@@ -1176,7 +1276,7 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
       )}
       <div className="flex items-center gap-3 text-gray-900 font-bold text-2xl mb-6">
         <FileText className="text-orange-500" size={28} /> 
-        {isSkillTest5 ? 'Skill Test 5' : (isSkillTest4 ? 'Skill Test 4' : (isSkillTest3 ? 'Skill Test 3' : (isSkillTest2 ? 'Skill Test 2' : pattern)))} Evaluation
+        {isHyperMeshSkillTest1 ? 'HyperMesh Skill Test 1' : (isSkillTest5 ? 'Skill Test 5' : (isSkillTest4 ? 'Skill Test 4' : (isSkillTest3 ? 'Skill Test 3' : (isSkillTest2 ? 'Skill Test 2' : pattern))))} Evaluation
       </div>
 
       {!selectedStudent && (
@@ -1288,7 +1388,7 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
                             type="button"
                             onClick={async (e) => {
                               e.stopPropagation();
-                              if (window.confirm(`Grant Re-Exam for ${student.name} on "${isSkillTest3 ? 'Skill Test 3' : (isSkillTest2 ? 'Skill Test 2' : pattern)}"?`)) {
+                              if (window.confirm(`Grant Re-Exam for ${student.name} on "${isHyperMeshSkillTest1 ? 'HyperMesh Skill Test 1' : (isSkillTest3 ? 'Skill Test 3' : (isSkillTest2 ? 'Skill Test 2' : pattern))}"?`)) {
                                 await resetStudentSubmissionForExam((student.email || '').toLowerCase().trim(), pattern, student.batch || '');
                                 setSubmissionStatuses(prev => ({
                                   ...prev,
@@ -1541,7 +1641,7 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
               <div className="flex flex-col gap-3 border-b border-blue-100/50 pb-4">
                 <div className="flex items-center flex-wrap gap-4 justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-blue-800">{isSkillTest5 ? 'Skill Test 5 (20 MCQs): ' : (isSkillTest4 ? 'Part 2: SOLIDWORKS Quiz (10 MCQs): ' : (isSkillTest3 ? 'Skill Test 3 (20 MCQs): ' : (isSkillTest2 ? 'Skill Test 2 (20 MCQs): ' : 'Theory Answers PDF: ')))}</span>
+                    <span className="text-sm font-bold text-blue-800">{isHyperMeshSkillTest1 ? 'HyperMesh Skill Test 1 (20 MCQs): ' : (isSkillTest5 ? 'Skill Test 5 (20 MCQs): ' : (isSkillTest4 ? 'Part 2: SOLIDWORKS Quiz (10 MCQs): ' : (isSkillTest3 ? 'Skill Test 3 (20 MCQs): ' : (isSkillTest2 ? 'Skill Test 2 (20 MCQs): ' : 'Theory Answers PDF: '))))}</span>
                     {!isSkillTest && (studentSubmission.theoryAnswerPdfName ? (
                       <>
                         <span className="text-sm text-blue-600">{studentSubmission.theoryAnswerPdfName}</span>
