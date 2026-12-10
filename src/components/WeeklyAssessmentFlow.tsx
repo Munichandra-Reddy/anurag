@@ -455,7 +455,13 @@ export const resetStudentSubmissionForExam = async (sEmail: string, examId: stri
     delete mergedSub['skill_test_5_B2'];
     delete mergedSub['skill_test_5_A1'];
     delete mergedSub['skill_test_5_A2'];
-    if (cleanB) delete mergedSub[`skill_test_5_${cleanB}`]; if (isHyperMeshSkillTest1) { delete mergedSub['hypermesh_skill_test_1']; delete mergedSub['hypermesh_skill_test_1_A1']; delete mergedSub['hypermesh_skill_test_1_A2']; if (cleanB) delete mergedSub[`hypermesh_skill_test_1_${cleanB}`]; }
+    if (cleanB) delete mergedSub[`skill_test_5_${cleanB}`];
+  }
+  if (isHyperMeshSkillTest1) {
+    delete mergedSub['hypermesh_skill_test_1'];
+    delete mergedSub['hypermesh_skill_test_1_A1'];
+    delete mergedSub['hypermesh_skill_test_1_A2'];
+    if (cleanB) delete mergedSub[`hypermesh_skill_test_1_${cleanB}`];
   }
 
   try {
@@ -1611,7 +1617,6 @@ export const WeeklyAssessmentFlow: React.FC<Props> = ({ isMentor, loggedInEmail 
           ? "Skill Test 3 submitted successfully! Your answers have been submitted to your mentor for evaluation."
           : isSkillTest4Taking
           ? "Skill Test 4 submitted successfully! Your answers have been submitted to your mentor for evaluation."
-          : isSkillTest5Taking
           : isSkillTest5Taking
           ? "Skill Test 5 submitted successfully! Your answers have been submitted to your mentor for evaluation."
           : isHyperMesh1Taking
@@ -3298,7 +3303,6 @@ export const WeeklyAssessmentFlow: React.FC<Props> = ({ isMentor, loggedInEmail 
                         : isExamSkillTest3
                           ? Boolean(submissions[exam.id] || submissions['skill_test_3'] || submissions['week2'])
                           : isExamSkillTest2
-                            ? Boolean(submissions[exam.id] || submissions['skill_test_2'] || submissions['week1'])
                             ? Boolean(submissions[exam.id] || submissions['skill_test_2'] || submissions['week1'])
                             : isExamHyperMesh1
                               ? Boolean(submissions[exam.id] || submissions['hypermesh_skill_test_1'])
