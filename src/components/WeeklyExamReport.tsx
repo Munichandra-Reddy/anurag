@@ -51,7 +51,7 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
   const isSkillTest5 = !isHyperMeshSkillTest1 && (pattern === 'skill_test_5' || 
     pattern.startsWith('skill_test_5') || 
     pattern.toLowerCase().includes('skill test 5') || 
-    ((pattern === 'week4' || pattern.startsWith('week4')) && isMuniUser(currentEmail));
+    ((pattern === 'week4' || pattern.startsWith('week4')) && isMuniUser(currentEmail)));
 
   const isSkillTest4 = !isHyperMeshSkillTest1 && !isSkillTest5 && (
     pattern === 'skill_test_4' || 
