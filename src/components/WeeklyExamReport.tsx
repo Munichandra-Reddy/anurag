@@ -46,33 +46,33 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
   const currentEmail = loggedInEmail || sessionStorage.getItem('loggedInEmail') || localStorage.getItem('loggedInEmail') || '';
   const isCie = pattern.startsWith('CIE');
 
-  const isSkillTest5 = pattern === 'skill_test_5' || 
+  const isHyperMeshSkillTest1 = pattern === 'hypermesh_skill_test_1' || pattern.startsWith('hypermesh_skill_test_1') || pattern.toLowerCase().includes('hypermesh');
+
+  const isSkillTest5 = !isHyperMeshSkillTest1 && (pattern === 'skill_test_5' || 
     pattern.startsWith('skill_test_5') || 
     pattern.toLowerCase().includes('skill test 5') || 
     ((pattern === 'week4' || pattern.startsWith('week4')) && isMuniUser(currentEmail));
 
-  const isSkillTest4 = !isSkillTest5 && (
+  const isSkillTest4 = !isHyperMeshSkillTest1 && !isSkillTest5 && (
     pattern === 'skill_test_4' || 
     pattern.startsWith('skill_test_4') || 
     pattern.toLowerCase().includes('skill test 4') || 
     ((pattern === 'week3' || pattern.startsWith('week3')) && isMuniUser(currentEmail))
   );
 
-  const isSkillTest3 = !isSkillTest5 && !isSkillTest4 && (
+  const isSkillTest3 = !isHyperMeshSkillTest1 && !isSkillTest5 && !isSkillTest4 && (
     pattern === 'skill_test_3' || 
     pattern.startsWith('skill_test_3') || 
     pattern.toLowerCase().includes('skill test 3') || 
     ((pattern === 'week2' || pattern.startsWith('week2')) && isMuniUser(currentEmail))
   );
 
-  const isSkillTest2 = !isSkillTest5 && !isSkillTest4 && !isSkillTest3 && (
+  const isSkillTest2 = !isHyperMeshSkillTest1 && !isSkillTest5 && !isSkillTest4 && !isSkillTest3 && (
     pattern === 'skill_test_2' || 
     pattern.startsWith('skill_test_2') || 
     pattern.toLowerCase().includes('skill') || 
     ((pattern === 'week1' || pattern.startsWith('week1')) && isMuniUser(currentEmail))
   );
-
-  const isHyperMeshSkillTest1 = pattern === 'hypermesh_skill_test_1' || pattern.startsWith('hypermesh_skill_test_1') || pattern.toLowerCase().includes('hypermesh');
 
   const isSkillTest = isSkillTest2 || isSkillTest3 || isSkillTest4 || isSkillTest5 || isHyperMeshSkillTest1;
 
@@ -375,7 +375,30 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
         const finalReport = cloudReport || localReport;
         if (finalReport) {
           // For Skill Tests, only show report to student if mentor has submitted it
-          if (isSkillTest) {
+          if (isHyperMeshSkillTest1) {
+            const cleanEmail = (studentEmail || '').toLowerCase().trim();
+            const subMap = {
+              ...(JSON.parse(localStorage.getItem(`weeklyExamSubmissions_${cleanEmail}`) || '{}') || {}),
+              ...((await getFromCloudflare(`weeklyExamSubmissions_${cleanEmail}`)) || {})
+            };
+            const hasHmSub = Boolean(
+              subMap[pattern] ||
+              subMap['hypermesh_skill_test_1'] ||
+              subMap['hypermesh_skill_test_1_A1'] ||
+              subMap['hypermesh_skill_test_1_A2'] ||
+              localStorage.getItem(`weeklyReportSubmission_${cleanEmail}_hypermesh_skill_test_1`) ||
+              localStorage.getItem(`weeklyReportSubmission_${cleanEmail}_hypermesh_skill_test_1_A1`) ||
+              localStorage.getItem(`weeklyReportSubmission_${cleanEmail}_hypermesh_skill_test_1_A2`) ||
+              (await getFromCloudflare(`weeklyReportSubmission_${cleanEmail}_hypermesh_skill_test_1`)) ||
+              (await getFromCloudflare(`weeklyReportSubmission_${cleanEmail}_hypermesh_skill_test_1_A1`)) ||
+              (await getFromCloudflare(`weeklyReportSubmission_${cleanEmail}_hypermesh_skill_test_1_A2`))
+            );
+            if (hasHmSub && finalReport.isMentorSubmitted === true) {
+              setStudentReport(finalReport as any);
+            } else {
+              setStudentReport(null);
+            }
+          } else if (isSkillTest) {
 
             if (finalReport.isMentorSubmitted === true) {
               setStudentReport(finalReport as any);
@@ -662,7 +685,7 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
             } else if (!report && isSkillTest3 && student.batch) {
               report = JSON.parse(localStorage.getItem(`weeklyReport_${student.email}_skill_test_3_${student.batch}`) || 'null');
             } else if (!report && isSkillTest2 && student.batch) {
-              report = JSON.parse(localStorage.getItem(`weeklyReport_${student.email}_skill_test_2_${student.batch}`) || 'null'); } else if (!report && isHyperMeshSkillTest1) { report = JSON.parse(localStorage.getItem(`weeklyReport_${student.email}_hypermesh_skill_test_1`) || 'null') || (student.batch ? JSON.parse(localStorage.getItem(`weeklyReport_${student.email}_hypermesh_skill_test_1_${student.batch}`) || 'null') : null);
+              report = JSON.parse(localStorage.getItem(`weeklyReport_${student.email}_skill_test_2_${student.batch}`) || 'null'); } else if (!report && isHyperMeshSkillTest1) { const hmEmail = (student.email || '').toLowerCase().trim(); report = JSON.parse(localStorage.getItem(`weeklyReport_${hmEmail}_hypermesh_skill_test_1`) || 'null') || (student.batch ? JSON.parse(localStorage.getItem(`weeklyReport_${hmEmail}_hypermesh_skill_test_1_${student.batch}`) || 'null') : null);
             }
           } catch (e) {}
 
@@ -678,7 +701,7 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
             } else if (!report && isSkillTest3 && student.batch) {
               report = await getFromCloudflare(`weeklyReport_${student.email}_skill_test_3_${student.batch}`);
             } else if (!report && isSkillTest2 && student.batch) {
-              report = await getFromCloudflare(`weeklyReport_${student.email}_skill_test_2_${student.batch}`); } else if (!report && isHyperMeshSkillTest1) { report = await getFromCloudflare(`weeklyReport_${student.email}_hypermesh_skill_test_1`) || (student.batch ? await getFromCloudflare(`weeklyReport_${student.email}_hypermesh_skill_test_1_${student.batch}`) : null);
+              report = await getFromCloudflare(`weeklyReport_${student.email}_skill_test_2_${student.batch}`); } else if (!report && isHyperMeshSkillTest1) { const hmEmail = (student.email || '').toLowerCase().trim(); report = await getFromCloudflare(`weeklyReport_${hmEmail}_hypermesh_skill_test_1`) || (student.batch ? await getFromCloudflare(`weeklyReport_${hmEmail}_hypermesh_skill_test_1_${student.batch}`) : null);
             }
           }
 
@@ -886,7 +909,9 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
           // For Skill Tests, isCompleted is ONLY true if the mentor explicitly clicked "Send Report to Student"!
           let isCompleted = false;
           if (report) {
-            if (isSkillTest) {
+            if (isHyperMeshSkillTest1) {
+              isCompleted = hasSubmitted && report.isMentorSubmitted === true;
+            } else if (isSkillTest) {
   
               isCompleted = report.isMentorSubmitted === true;
             } else {
