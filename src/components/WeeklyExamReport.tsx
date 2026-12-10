@@ -531,7 +531,7 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
             `weeklyReportSubmission_${sEmail}_skill_test_2_A2`,
             `weeklyReportSubmission_${sEmail}_skill_test_2_B1`,
             `weeklyReportSubmission_${sEmail}_skill_test_2_B2`
-          ]));
+          ])));
           for (const pKey of possibleKeys) {
             const loc = JSON.parse(localStorage.getItem(pKey) || 'null');
             const cld = await getFromCloudflare(pKey);
