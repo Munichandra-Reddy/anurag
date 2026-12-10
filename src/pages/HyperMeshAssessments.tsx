@@ -15,6 +15,7 @@ import {
   replaceInCloudflare,
   getMentorKey,
   getStudentsKey,
+  getMentorBatches,
   isMuniUser
 } from '../utils/cloudflare';
 import { MUNI_STUDENTS } from '../data/students';
@@ -42,6 +43,7 @@ const HyperMeshAssessments: React.FC = () => {
     'muni@geonixa.com'
   ).toLowerCase().trim();
   const isMuni = isMuniUser(loggedInEmail);
+  const availableBatches = getMentorBatches(loggedInEmail);
   const examsKey = getMentorKey('anuragLmsHyperMeshExams', loggedInEmail);
 
   const [exams, setExams] = useState<HyperMeshExamData[]>(() => {
@@ -67,7 +69,8 @@ const HyperMeshAssessments: React.FC = () => {
 
   // Form state
   const [examTitle, setExamTitle] = useState('HyperMesh Skill Test 1');
-  const [targetBatch, setTargetBatch] = useState<'A1' | 'A2' | 'A1 & A2'>('A1');
+  const [targetBatch, setTargetBatch] = useState<string>('A1');
+  const [projectBatches, setProjectBatches] = useState<any[]>([]);
   const [theoryQuestions, setTheoryQuestions] = useState<HyperMeshMCQQuestion[]>(() =>
     HYPERMESH_SKILL_TEST_1_MCQS.map(q => ({ ...q, options: [...q.options] }))
   );
@@ -106,6 +109,16 @@ const HyperMeshAssessments: React.FC = () => {
           }
         } catch (e) {}
       }
+      const batchesKey = getMentorKey('anuragLmsProjectBatchData', loggedInEmail);
+      const cloudBatches = await getFromCloudflare(batchesKey);
+      if (Array.isArray(cloudBatches)) {
+        setProjectBatches(cloudBatches);
+      } else {
+        try {
+          const savedBatches = localStorage.getItem(batchesKey);
+          if (savedBatches) setProjectBatches(JSON.parse(savedBatches));
+        } catch (e) {}
+      }
     };
     fetchExams();
   }, [examsKey, isMuni]);
@@ -141,10 +154,7 @@ const HyperMeshAssessments: React.FC = () => {
     const all = getAllStudents();
     const cleanTarget = (bName || '').toLowerCase().replace(/batch/gi, '').trim();
     if (!cleanTarget || cleanTarget === 'all' || cleanTarget === 'all batches') {
-      return all.filter(s => {
-        const sb = (s.batch || '').toLowerCase().replace(/batch/gi, '').trim();
-        return sb === 'a1' || sb === 'a2' || sb === 'morning' || sb === 'evening';
-      });
+      return all;
     }
     if (cleanTarget === 'a1 & a2') {
       return all.filter(s => {
@@ -257,8 +267,12 @@ const HyperMeshAssessments: React.FC = () => {
       return;
     }
 
-    const batchesToCreate: ('A1' | 'A2')[] =
-      targetBatch === 'A1 & A2' ? ['A1', 'A2'] : [targetBatch];
+    const batchesToCreate: string[] =
+      targetBatch === 'All Batches'
+        ? availableBatches
+        : targetBatch === 'A1 & A2'
+        ? ['A1', 'A2']
+        : [targetBatch];
 
     const newExamsToAdd: HyperMeshExamData[] = [];
     const baseTitle = examTitle.trim() || 'HyperMesh Skill Test 1';
@@ -503,7 +517,7 @@ const HyperMeshAssessments: React.FC = () => {
             <div>
               <h1 className="text-xl font-bold text-gray-900">HyperMesh Assessments</h1>
               <p className="text-xs text-gray-500 mt-0.5">
-                Conduct HyperMesh Skill Test 1 (20 MCQs) batch-wise for A1 &amp; A2 with automatic question jumbling.
+                Conduct HyperMesh Skill Test 1 (20 MCQs) batch-wise with automatic question jumbling.
               </p>
             </div>
             <button
@@ -550,19 +564,24 @@ const HyperMeshAssessments: React.FC = () => {
 
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    Target Batch (A1 &amp; A2 Only)
+                    Target Batch
                   </label>
                   <select
                     value={targetBatch}
                     onChange={e => {
-                      setTargetBatch(e.target.value as 'A1' | 'A2' | 'A1 & A2');
+                      setTargetBatch(e.target.value);
                       setTargetStudentEmails([]);
                     }}
                     className="w-full px-3.5 py-2 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary text-xs font-medium shadow-xs"
                   >
-                    <option value="A1">A1 Batch</option>
-                    <option value="A2">A2 Batch</option>
-                    <option value="A1 & A2">A1 &amp; A2 Batches (Both)</option>
+                    <option value="All Batches">All Batches</option>
+                    {availableBatches.map(b => (
+                      <option key={b} value={b}>{b} Batch</option>
+                    ))}
+                    <option value="A1 & A2">A1 &amp; A2 Batches</option>
+                    {projectBatches.map(b => (
+                      <option key={b.id} value={b.batchNumber}>{b.batchNumber}</option>
+                    ))}
                   </select>
                 </div>
 
@@ -896,10 +915,15 @@ const HyperMeshAssessments: React.FC = () => {
             onChange={e => setFilterBatch(e.target.value)}
             className="px-3.5 py-2 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary text-xs font-medium flex-1 md:flex-none md:w-48 shadow-xs cursor-pointer"
           >
-            <option value="All">All Batches (A1 &amp; A2)</option>
-            {ALLOWED_HYPERMESH_BATCHES.map(b => (
+            <option value="All">All Batches</option>
+            {availableBatches.map(b => (
               <option key={b} value={b}>
                 {b} Batch
+              </option>
+            ))}
+            {projectBatches.map(b => (
+              <option key={b.id} value={b.batchNumber}>
+                {b.batchNumber}
               </option>
             ))}
           </select>
@@ -1051,8 +1075,10 @@ const HyperMeshAssessments: React.FC = () => {
                           onChange={e => setReExamSelectedBatch(e.target.value)}
                           className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-xs font-medium"
                         >
-                          <option value="A1">A1 Batch</option>
-                          <option value="A2">A2 Batch</option>
+                          <option value="All Batches">All Batches</option>
+                          {availableBatches.map(b => (
+                            <option key={b} value={b}>{b} Batch</option>
+                          ))}
                         </select>
                       </div>
                       <button
@@ -1100,8 +1126,10 @@ const HyperMeshAssessments: React.FC = () => {
                           onChange={e => setReExamSelectedBatch(e.target.value)}
                           className="px-3 py-2 border border-gray-300 rounded-md text-xs"
                         >
-                          <option value="A1">A1</option>
-                          <option value="A2">A2</option>
+                          <option value="All Batches">All Batches</option>
+                          {availableBatches.map(b => (
+                            <option key={b} value={b}>{b}</option>
+                          ))}
                         </select>
                       </div>
                       <div className="max-h-[320px] overflow-y-auto border border-gray-200 rounded-md p-2 divide-y divide-gray-100">

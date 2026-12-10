@@ -360,7 +360,9 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
           const hmReportKeys = [
             `weeklyReport_${studentEmail}_hypermesh_skill_test_1`,
             `weeklyReport_${studentEmail}_hypermesh_skill_test_1_A1`,
-            `weeklyReport_${studentEmail}_hypermesh_skill_test_1_A2`
+            `weeklyReport_${studentEmail}_hypermesh_skill_test_1_A2`,
+            `weeklyReport_${studentEmail}_hypermesh_skill_test_1_B1`,
+            `weeklyReport_${studentEmail}_hypermesh_skill_test_1_B2`
           ];
           for (const hk of hmReportKeys) {
             const loc = JSON.parse(localStorage.getItem(hk) || 'null');
@@ -386,12 +388,18 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
               subMap['hypermesh_skill_test_1'] ||
               subMap['hypermesh_skill_test_1_A1'] ||
               subMap['hypermesh_skill_test_1_A2'] ||
+              subMap['hypermesh_skill_test_1_B1'] ||
+              subMap['hypermesh_skill_test_1_B2'] ||
               localStorage.getItem(`weeklyReportSubmission_${cleanEmail}_hypermesh_skill_test_1`) ||
               localStorage.getItem(`weeklyReportSubmission_${cleanEmail}_hypermesh_skill_test_1_A1`) ||
               localStorage.getItem(`weeklyReportSubmission_${cleanEmail}_hypermesh_skill_test_1_A2`) ||
+              localStorage.getItem(`weeklyReportSubmission_${cleanEmail}_hypermesh_skill_test_1_B1`) ||
+              localStorage.getItem(`weeklyReportSubmission_${cleanEmail}_hypermesh_skill_test_1_B2`) ||
               (await getFromCloudflare(`weeklyReportSubmission_${cleanEmail}_hypermesh_skill_test_1`)) ||
               (await getFromCloudflare(`weeklyReportSubmission_${cleanEmail}_hypermesh_skill_test_1_A1`)) ||
-              (await getFromCloudflare(`weeklyReportSubmission_${cleanEmail}_hypermesh_skill_test_1_A2`))
+              (await getFromCloudflare(`weeklyReportSubmission_${cleanEmail}_hypermesh_skill_test_1_A2`)) ||
+              (await getFromCloudflare(`weeklyReportSubmission_${cleanEmail}_hypermesh_skill_test_1_B1`)) ||
+              (await getFromCloudflare(`weeklyReportSubmission_${cleanEmail}_hypermesh_skill_test_1_B2`))
             );
             if (hasHmSub && finalReport.isMentorSubmitted === true) {
               setStudentReport(finalReport as any);
@@ -544,7 +552,9 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
             `weeklyReportSubmission_${sEmail}_${pattern}_${selectedStudent.batch || ''}`,
             `weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1_${selectedStudent.batch || ''}`,
             `weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1_A1`,
-            `weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1_A2`
+            `weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1_A2`,
+            `weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1_B1`,
+            `weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1_B2`
           ] : [
             `weeklyReportSubmission_${sEmail}_skill_test_2`,
             `weeklyReportSubmission_${sEmail}_week1`,
@@ -759,7 +769,9 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
             const possibleSubKeys = [
               `weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1`,
               `weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1_A1`,
-              `weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1_A2`
+              `weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1_A2`,
+              `weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1_B1`,
+              `weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1_B2`
             ];
             for (const pKey of possibleSubKeys) {
               if (localStorage.getItem(pKey) !== null) {
@@ -822,6 +834,8 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
               const cloudSubSkill = await getFromCloudflare(`weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1`)
                 || await getFromCloudflare(`weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1_A1`)
                 || await getFromCloudflare(`weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1_A2`)
+                || await getFromCloudflare(`weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1_B1`)
+                || await getFromCloudflare(`weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1_B2`)
                 || (student.batch ? await getFromCloudflare(`weeklyReportSubmission_${sEmail}_hypermesh_skill_test_1_${student.batch}`) : null);
               if (cloudSubSkill) hasSubmitted = true;
           } else if (!hasSubmitted && isSkillTest2) {
@@ -1248,7 +1262,7 @@ export const WeeklyExamReport: React.FC<WeeklyExamReportProps> = ({ pattern, isM
     // 2. Batch filter
     if (isHyperMeshSkillTest1) {
       const b = (student.batch || '').toLowerCase().replace(/batch/gi, '').trim();
-      if (b !== 'a1' && b !== 'a2' && b !== 'morning' && b !== 'evening') return false;
+      if (b !== 'a1' && b !== 'a2' && b !== 'b1' && b !== 'b2' && b !== 'morning' && b !== 'evening') return false;
     }
     if (isSkillTest4) {
       const b = (student.batch || '').toLowerCase().replace(/batch/gi, '').trim();

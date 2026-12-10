@@ -461,6 +461,8 @@ export const resetStudentSubmissionForExam = async (sEmail: string, examId: stri
     delete mergedSub['hypermesh_skill_test_1'];
     delete mergedSub['hypermesh_skill_test_1_A1'];
     delete mergedSub['hypermesh_skill_test_1_A2'];
+    delete mergedSub['hypermesh_skill_test_1_B1'];
+    delete mergedSub['hypermesh_skill_test_1_B2'];
     if (cleanB) delete mergedSub[`hypermesh_skill_test_1_${cleanB}`];
   }
 
@@ -2921,7 +2923,7 @@ export const WeeklyAssessmentFlow: React.FC<Props> = ({ isMentor, loggedInEmail 
             const targetBatchClean = cleanBatch(exam.targetBatch);
             const studentBatchClean = cleanBatch(rawStudentBatch);
 
-            // HyperMesh Skill Test 1: Strictly match student's batch ONLY (A1 sees A1 only, A2 sees A2 only; B1/B2 never see it)
+            // HyperMesh Skill Test 1: Strictly match student's batch ONLY (each batch sees only its own conducted test)
             const isHyperMesh1Exam = exam.id === 'hypermesh_skill_test_1' || exam.id.startsWith('hypermesh_skill_test_1') || exam.title.toLowerCase().includes('hypermesh');
             if (isHyperMesh1Exam) {
               if (!targetBatchClean || targetBatchClean === 'all' || targetBatchClean === 'all batches') {
@@ -2931,12 +2933,29 @@ export const WeeklyAssessmentFlow: React.FC<Props> = ({ isMentor, loggedInEmail 
                 MUNI_A1_STUDENTS.some(s => matchesStudentEmail(s?.email, cleanEmail) || (s?.roll && cleanEmail.includes(s.roll.toLowerCase())));
               const isStudentA2 = studentBatchClean === 'a2' || studentBatchClean === 'evening' ||
                 MUNI_A2_STUDENTS.some(s => matchesStudentEmail(s?.email, cleanEmail) || (s?.roll && cleanEmail.includes(s.roll.toLowerCase())));
+              const isStudentB1 = studentBatchClean === 'b1' ||
+                MUNI_B1_STUDENTS.some(s => matchesStudentEmail(s?.email, cleanEmail) || (s?.roll && cleanEmail.includes(s.roll.toLowerCase())));
+              const isStudentB2 = studentBatchClean === 'b2' ||
+                MUNI_B2_STUDENTS.some(s => matchesStudentEmail(s?.email, cleanEmail) || (s?.roll && cleanEmail.includes(s.roll.toLowerCase())));
 
               if (isStudentA1) {
                 return targetBatchClean === 'a1' || targetBatchClean === 'morning' || exam.id.startsWith('hypermesh_skill_test_1_A1');
               }
               if (isStudentA2) {
                 return targetBatchClean === 'a2' || targetBatchClean === 'evening' || exam.id.startsWith('hypermesh_skill_test_1_A2');
+              }
+              if (isStudentB1) {
+                return targetBatchClean === 'b1' || exam.id.startsWith('hypermesh_skill_test_1_B1');
+              }
+              if (isStudentB2) {
+                return targetBatchClean === 'b2' || exam.id.startsWith('hypermesh_skill_test_1_B2');
+              }
+              if (studentBatchClean) {
+                return studentBatchClean === targetBatchClean;
+              }
+              const targetProjectBatch = projectBatches.find(b => cleanBatch(b.batchNumber) === targetBatchClean);
+              if (targetProjectBatch) {
+                return (targetProjectBatch.memberEmails || []).some((e: string) => matchesStudentEmail(e, cleanEmail));
               }
               return false;
             }
